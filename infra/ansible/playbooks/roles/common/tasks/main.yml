@@ -1,0 +1,36 @@
+- name: Wait for cloud-init to finish
+  ansible.builtin.command: cloud-init status --wait
+  changed_when: false
+  failed_when: cloud_init.rc not in [0, 2]
+  register: cloud_init
+
+- name: /etc/hosts with the 4 nodes
+  ansible.builtin.template:
+    src: hosts.j2
+    dest: /etc/hosts
+    mode: "0644"
+
+- name: Static route between the Wi-Fi and the X13 routed network
+  ansible.builtin.template:
+    src: netplan-routes.yaml.j2
+    dest: /etc/netplan/90-usth-routes.yaml
+    mode: "0600"
+  notify: Apply netplan
+
+- name: Apply the route now (before the next tasks)
+  ansible.builtin.meta: flush_handlers
+
+- name: Disable automatic updates
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  loop:
+    - apt-daily.timer
+    - apt-daily-upgrade.timer
+    - unattended-upgrades.service
+
+- name: Base packages (Java 17, measurement tools)
+  ansible.builtin.apt:
+    name: "{{ base_packages }}"
+    update_cache: true

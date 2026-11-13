@@ -1,0 +1,8 @@
+#cloud-config
+password: ubuntu
+chpasswd:
+  expire: false
+ssh_authorized_keys:
+%{ for k in pubkeys ~}
+  - ${k}
+%{ endfor ~}

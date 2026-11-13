@@ -1,0 +1,5 @@
+- name: Common base for the 4 VMs
+  hosts: all
+  become: true
+  roles:
+    - common

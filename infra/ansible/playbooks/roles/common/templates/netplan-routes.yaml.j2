@@ -1,0 +1,14 @@
+network:
+  version: 2
+  ethernets:
+{% if inventory_hostname in groups['x13'] %}
+    clus0:
+      routes:
+        - to: {{ wifi_subnet }}
+          via: {{ route_gateway }}
+{% else %}
+    {{ ansible_default_ipv4.interface }}:
+      routes:
+        - to: {{ route_subnet }}
+          via: {{ x13_wifi_ip }}
+{% endif %}

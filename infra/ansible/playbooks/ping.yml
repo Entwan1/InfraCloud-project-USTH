@@ -1,0 +1,11 @@
+- name: Every VM reaches every other VM by name
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: SSH connection
+      ansible.builtin.ping:
+
+    - name: Ping the other nodes
+      ansible.builtin.command: "ping -c 1 -W 2 {{ item }}"
+      loop: "{{ ansible_play_hosts_all | difference([inventory_hostname]) }}"
+      changed_when: false

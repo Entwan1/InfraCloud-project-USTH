@@ -1,0 +1,15 @@
+all:
+  children:
+    workers:
+      hosts:
+        worker1:
+        worker2:
+        worker3:
+    x13:
+      hosts:
+        master:
+        worker1:
+    vmware:
+      hosts:
+        worker2:
+        worker3:

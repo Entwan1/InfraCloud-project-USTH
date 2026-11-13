@@ -1,0 +1,20 @@
+# --- To fill in ---
+x13_wifi_ip: 192.168.122.10
+wifi_subnet: 192.168.122.0/24
+
+cluster_hosts:
+  master: 10.42.1.10
+  worker1: 10.42.1.11
+  worker2: CHANGE_ME
+  worker3: CHANGE_ME
+
+# --- Fixed ---
+ansible_host: "{{ cluster_hosts[inventory_hostname] }}"
+route_subnet: 10.42.1.0/24
+route_gateway: 10.42.1.1
+
+base_packages:
+  - openjdk-17-jdk-headless
+  - sysstat
+  - iperf3
+  - fio

@@ -1,0 +1,11 @@
+version: 2
+ethernets:
+  nat0:
+    match:
+      macaddress: "${mac_nat}"
+    dhcp4: true
+  clus0:
+    match:
+      macaddress: "${mac_clu}"
+    addresses:
+      - ${ip}/24
