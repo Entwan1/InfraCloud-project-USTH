@@ -10,12 +10,14 @@
     dest: /etc/hosts
     mode: "0644"
 
-- name: Static route between the Wi-Fi and the X13 routed network
+# X13 VMs need nothing: their default route is the X13 (cloud-init network-config)
+- name: Static route to the X13 routed network (VMware VMs)
   ansible.builtin.template:
     src: netplan-routes.yaml.j2
     dest: /etc/netplan/90-usth-routes.yaml
     mode: "0600"
   notify: Apply netplan
+  when: inventory_hostname in groups['vmware']
 
 - name: Apply the route now (before the next tasks)
   ansible.builtin.meta: flush_handlers

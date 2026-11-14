@@ -1,5 +1,7 @@
-- name: Common base for the 4 VMs
+- name: Common base, HDFS and Spark on the 4 VMs
   hosts: all
   become: true
   roles:
     - common
+    - hadoop
+    - spark

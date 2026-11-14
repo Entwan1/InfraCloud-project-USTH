@@ -29,3 +29,4 @@ slides/       presentation
 
 ### Notes
 X13 refer to "Thinkpad X13", Côme's laptop, hosting the master node
+experiments must set spark.executor.memory in workers to go over spark 1gb default

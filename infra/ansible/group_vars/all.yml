@@ -1,20 +1,31 @@
-# --- To fill in ---
 x13_wifi_ip: 192.168.122.10
-wifi_subnet: 192.168.122.0/24
 
 cluster_hosts:
   master: 10.42.1.10
   worker1: 10.42.1.11
-  worker2: CHANGE_ME
-  worker3: CHANGE_ME
+  worker2: 192.168.122.24
+  worker3: 192.168.122.25
 
 # --- Fixed ---
 ansible_host: "{{ cluster_hosts[inventory_hostname] }}"
 route_subnet: 10.42.1.0/24
-route_gateway: 10.42.1.1
 
 base_packages:
   - openjdk-17-jdk-headless
   - sysstat
   - iperf3
   - fio
+
+java_home: /usr/lib/jvm/java-17-openjdk-amd64
+
+# --- Hadoop (HDFS only: NameNode on master, DataNodes on the workers) ---
+hadoop_version: 3.5.0
+hadoop_home: /opt/hadoop-{{ hadoop_version }}
+hdfs_dir: /home/ubuntu/hdfs
+hdfs_replication: 1
+
+# --- Spark standalone (Master on master, Workers on the workers) ---
+spark_version: 3.5.9
+spark_home: /opt/spark-{{ spark_version }}-bin-hadoop3
+spark_local_dir: /home/ubuntu/spark-local   # shuffle files on disk cuz /tmp is a tmpfs
+spark_worker_memory: 3g          # per worker VM (5 GB RAM, the rest for the DataNode and the OS)

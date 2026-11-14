@@ -21,3 +21,4 @@ CLAUDE.md
 # Misc
 __pycache__/
 .ipynb_checkpoints/
+.~lock.*#

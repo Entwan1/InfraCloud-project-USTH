@@ -4,11 +4,6 @@ locals {
 
   # VMware VMs (only the seed ISO is made here)
   vmware_nodes = ["worker2", "worker3"]
-
-  # fixed MACs to match the NICs in cloud-init
-  octet   = { for name, n in var.local_nodes : name => tonumber(split(".", n.ip)[3]) }
-  mac_nat = { for name, o in local.octet : name => format("52:54:00:42:02:%02x", o) }
-  mac_clu = { for name, o in local.octet : name => format("52:54:00:42:01:%02x", o) }
 }
 
 # --- Disks ---
@@ -27,22 +22,10 @@ resource "libvirt_volume" "disk" {
   size           = each.value.disk_gib * 1024 * 1024 * 1024
 }
 
-# --- Networks ---
+# --- Network ---
 
-# Internet (default libvirt network not used: same subnet as our Wi-Fi)
-resource "libvirt_network" "nat" {
-  name      = "usth-nat"
-  mode      = "nat"
-  bridge    = "virbr-usth-nat" # fixed name, used by the ufw rules
-  addresses = ["10.42.2.0/24"]
-  autostart = true
-
-  dhcp {
-    enabled = true
-  }
-}
-
-# Cluster network, routed through the X13
+# Cluster network, routed through the X13.
+# Internet: masquerade rule on the X13.
 resource "libvirt_network" "route" {
   name      = "usth-route"
   mode      = "route"
@@ -60,9 +43,7 @@ resource "libvirt_cloudinit_disk" "local" {
   meta_data = "instance-id: ${each.key}\nlocal-hostname: ${each.key}\n"
   user_data = templatefile("${path.module}/cloud-init/user-data.yaml.tftpl", { pubkeys = local.pubkeys })
   network_config = templatefile("${path.module}/cloud-init/network-config.yaml.tftpl", {
-    ip      = each.value.ip
-    mac_nat = local.mac_nat[each.key]
-    mac_clu = local.mac_clu[each.key]
+    ip = each.value.ip
   })
 }
 
@@ -93,13 +74,7 @@ resource "libvirt_domain" "node" {
   }
 
   network_interface {
-    network_id = libvirt_network.nat.id
-    mac        = local.mac_nat[each.key]
-  }
-
-  network_interface {
     network_id = libvirt_network.route.id
-    mac        = local.mac_clu[each.key]
   }
 
   console {

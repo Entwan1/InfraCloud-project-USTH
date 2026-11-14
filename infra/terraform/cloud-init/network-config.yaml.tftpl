@@ -1,11 +1,12 @@
 version: 2
 ethernets:
-  nat0:
-    match:
-      macaddress: "${mac_nat}"
-    dhcp4: true
   clus0:
     match:
-      macaddress: "${mac_clu}"
+      name: "en*"
     addresses:
       - ${ip}/24
+    routes:
+      - to: default
+        via: 10.42.1.1
+    nameservers:
+      addresses: [1.1.1.1, 9.9.9.9]
