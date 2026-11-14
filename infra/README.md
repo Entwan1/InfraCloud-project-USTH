@@ -28,8 +28,7 @@ terraform init
 mkdir -p ../.generated/bin && ln -sf /usr/bin/xorriso ../.generated/bin/mkisofs
 PATH="$PWD/../.generated/bin:$PATH" terraform apply
 
-# allow routing between the Wi-Fi and the VMs (both ways; also the VMs' Internet traffic)
-sudo ufw route allow in on wlan0 out on virbr-usth
+# VMs -> Wi-Fi and Internet (Wi-Fi -> VMs opened in step 3)
 sudo ufw route allow in on virbr-usth out on wlan0
 ```
 
@@ -59,9 +58,12 @@ virsh -c qemu:///system vol-download --pool default usth-worker3-seed.iso ../.ge
 
 ## 3. Ansible
 
-Fill in the IPs in `ansible/group_vars/all.yml`, then:
+Fill in the IPs in `ansible/group_vars/all.yml`, then on the X13 let **only** worker2 and worker3 reach the X13 VMs from the Wi-Fi:
 
 ```fish
+sudo ufw route allow in on wlan0 out on virbr-usth from 192.168.122.24   # worker2
+sudo ufw route allow in on wlan0 out on virbr-usth from 192.168.122.25   # worker3
+
 python3 -m venv infra/.venv
 source infra/.venv/bin/activate.fish
 pip install ansible-core
@@ -92,7 +94,8 @@ Text output compressed with zstd needs the full codec class name:
 
 ```fish
 cd infra/terraform && terraform destroy
-sudo ufw route delete allow in on wlan0 out on virbr-usth
+sudo ufw route delete allow in on wlan0 out on virbr-usth from 192.168.122.24
+sudo ufw route delete allow in on wlan0 out on virbr-usth from 192.168.122.25
 sudo ufw route delete allow in on virbr-usth out on wlan0
 # then remove the *nat ... COMMIT block from /etc/ufw/before.rules and:
 sudo ufw reload
