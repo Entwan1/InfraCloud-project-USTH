@@ -1,0 +1,5 @@
+# Managed by Ansible
+spark.master                     spark://master:7077
+# Hadoop native library (libhadoop + libzstd): needed by ZStandardCodec on HDFS files
+spark.driver.extraLibraryPath    {{ hadoop_home }}/lib/native
+spark.executor.extraLibraryPath  {{ hadoop_home }}/lib/native

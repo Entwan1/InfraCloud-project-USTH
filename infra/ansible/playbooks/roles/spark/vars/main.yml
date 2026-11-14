@@ -1,0 +1,2 @@
+# Which Spark daemon this host runs
+spark_daemon: "{{ 'worker' if inventory_hostname in groups['workers'] else 'master' }}"

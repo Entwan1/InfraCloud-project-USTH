@@ -1,0 +1,2 @@
+# Which HDFS daemon this host runs
+hdfs_daemon: "{{ 'datanode' if inventory_hostname in groups['workers'] else 'namenode' }}"

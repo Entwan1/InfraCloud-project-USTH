@@ -1,0 +1,18 @@
+# Managed by Ansible
+[Unit]
+Description=Spark {{ spark_daemon }}
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=ubuntu
+{% if spark_daemon == 'master' %}
+ExecStart={{ spark_home }}/bin/spark-class org.apache.spark.deploy.master.Master --host master --port 7077 --webui-port 8080
+{% else %}
+ExecStart={{ spark_home }}/bin/spark-class org.apache.spark.deploy.worker.Worker spark://master:7077
+{% endif %}
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

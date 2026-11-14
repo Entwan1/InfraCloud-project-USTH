@@ -1,0 +1,66 @@
+# Spark standalone: master runs the Spark Master, every host of the "workers" group
+# runs a Spark Worker. The daemons are systemd services (spark-master / spark-worker)
+# running as ubuntu. Jobs are submitted from master (spark-submit, client mode).
+
+# Download first (with retries: the Apache CDN sometimes stalls), then extract
+- name: Download Spark
+  ansible.builtin.get_url:
+    url: https://dlcdn.apache.org/spark/spark-{{ spark_version }}/spark-{{ spark_version }}-bin-hadoop3.tgz
+    dest: /opt/spark-{{ spark_version }}-bin-hadoop3.tgz
+    mode: "0644"
+    timeout: 60
+  register: download
+  until: download is succeeded
+  retries: 3
+  delay: 10
+
+- name: Extract Spark
+  ansible.builtin.unarchive:
+    src: /opt/spark-{{ spark_version }}-bin-hadoop3.tgz
+    remote_src: true
+    dest: /opt
+    owner: ubuntu
+    group: ubuntu
+    creates: "{{ spark_home }}/bin/spark-submit"
+
+- name: Spark configuration
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ spark_home }}/conf/{{ item }}"
+    owner: ubuntu
+    group: ubuntu
+    mode: "0644"
+  loop:
+    - spark-env.sh
+    - spark-defaults.conf
+  notify: Restart Spark
+
+- name: Local directory for shuffle files (on disk, /tmp is a tmpfs)
+  ansible.builtin.file:
+    path: "{{ spark_local_dir }}"
+    state: directory
+    owner: ubuntu
+    group: ubuntu
+    mode: "0755"
+
+- name: Environment for interactive shells (spark-submit in PATH)
+  ansible.builtin.copy:
+    dest: /etc/profile.d/spark.sh
+    mode: "0644"
+    content: |
+      export SPARK_HOME={{ spark_home }}
+      export PATH=$PATH:$SPARK_HOME/bin
+
+- name: systemd unit
+  ansible.builtin.template:
+    src: spark.service.j2
+    dest: /etc/systemd/system/spark-{{ spark_daemon }}.service
+    mode: "0644"
+  notify: Restart Spark
+
+- name: Start the Spark daemon
+  ansible.builtin.systemd_service:
+    name: spark-{{ spark_daemon }}
+    state: started
+    enabled: true
+    daemon_reload: true
