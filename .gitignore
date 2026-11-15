@@ -22,3 +22,7 @@ CLAUDE.md
 __pycache__/
 .ipynb_checkpoints/
 .~lock.*#
+
+# Local testing infra
+infra/local/
+infra/ansible/*local.yml

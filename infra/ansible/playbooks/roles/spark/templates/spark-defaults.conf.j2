@@ -1,5 +1,30 @@
 # Managed by Ansible
+# Settings shared by every run of the campaign. What changes from one run to the next
+# is passed with --conf by the experiment scripts.
 spark.master                     spark://master:7077
+
+# One executor per worker, using all the memory the worker offers
+spark.executor.memory            {{ spark_worker_memory }}
+
+# Fixed partitioning, no adaptive execution: same plan for every run
+spark.default.parallelism        {{ spark_partitions }}
+spark.sql.shuffle.partitions     {{ spark_partitions }}
+spark.sql.adaptive.enabled       false
+spark.serializer                 org.apache.spark.serializer.KryoSerializer
+
+# No compression by default, a run enables compression with --conf:
+#   storage:       spark.sql.parquet.compression.codec=snappy|gzip|lz4raw|zstd
+#   communication: spark.shuffle.compress=true spark.shuffle.spill.compress=true
+#                  spark.io.compression.codec=lz4|lzf|snappy|zstd
+spark.shuffle.compress           false
+spark.shuffle.spill.compress     false
+spark.sql.parquet.compression.codec  none
+
+# Event logs, read by the History Server
+spark.eventLog.enabled           true
+spark.eventLog.dir               hdfs://master:9000/spark-logs
+spark.history.fs.logDirectory    hdfs://master:9000/spark-logs
+
 # Hadoop native library (libhadoop + libzstd): needed by ZStandardCodec on HDFS files
 spark.driver.extraLibraryPath    {{ hadoop_home }}/lib/native
 spark.executor.extraLibraryPath  {{ hadoop_home }}/lib/native

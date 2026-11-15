@@ -1,0 +1,14 @@
+# Managed by Ansible
+[Unit]
+Description=Spark History Server
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=ubuntu
+ExecStart={{ spark_home }}/bin/spark-class org.apache.spark.deploy.history.HistoryServer
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

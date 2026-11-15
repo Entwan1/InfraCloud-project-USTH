@@ -1,0 +1,77 @@
+# Applications, on master only
+# DuckDB CLI for TPC-H data generation
+# the Spark apps of the repo (apps/), built into compression-bench.jar
+
+- name: Download DuckDB
+  ansible.builtin.get_url:
+    url: https://github.com/duckdb/duckdb/releases/download/v{{ duckdb_version }}/duckdb-cli-linux-amd64.tar.gz
+    dest: /opt/duckdb-{{ duckdb_version }}.tar.gz
+    mode: "0644"
+    timeout: 60
+  register: download
+  until: download is succeeded
+  retries: 3
+  delay: 10
+
+- name: DuckDB directory
+  ansible.builtin.file:
+    path: /opt/duckdb-{{ duckdb_version }}
+    state: directory
+    mode: "0755"
+
+- name: Extract DuckDB
+  ansible.builtin.unarchive:
+    src: /opt/duckdb-{{ duckdb_version }}.tar.gz
+    remote_src: true
+    dest: /opt/duckdb-{{ duckdb_version }}
+    creates: /opt/duckdb-{{ duckdb_version }}/duckdb
+
+- name: duckdb in PATH
+  ansible.builtin.file:
+    src: /opt/duckdb-{{ duckdb_version }}/duckdb
+    dest: /usr/local/bin/duckdb
+    state: link
+
+- name: Apps directory
+  ansible.builtin.file:
+    path: "{{ apps_dir }}/src"
+    state: directory
+    owner: ubuntu
+    group: ubuntu
+    mode: "0755"
+
+- name: App sources
+  ansible.builtin.copy:
+    src: "{{ repo_root }}/apps/src/"
+    dest: "{{ apps_dir }}/src/"
+    owner: ubuntu
+    group: ubuntu
+    mode: "0644"
+  register: app_sources
+
+- name: App scripts
+  ansible.builtin.copy:
+    src: "{{ repo_root }}/apps/{{ item }}"
+    dest: "{{ apps_dir }}/{{ item }}"
+    owner: ubuntu
+    group: ubuntu
+    mode: "0755"
+  loop:
+    - build.sh
+    - get-data.sh
+    - check-profile.sh
+
+- name: Is the jar already built?
+  ansible.builtin.stat:
+    path: "{{ apps_dir }}/compression-bench.jar"
+  register: jar
+
+- name: Build compression-bench.jar
+  ansible.builtin.command: ./build.sh
+  args:
+    chdir: "{{ apps_dir }}"
+  environment:
+    JAVA_HOME: "{{ java_home }}"
+    SPARK_HOME: "{{ spark_home }}"
+  become_user: ubuntu
+  when: app_sources is changed or not jar.stat.exists

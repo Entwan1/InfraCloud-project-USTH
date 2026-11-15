@@ -5,3 +5,9 @@
     - common
     - hadoop
     - spark
+
+- name: Applications (master)
+  hosts: master
+  become: true
+  roles:
+    - apps

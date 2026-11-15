@@ -9,6 +9,8 @@
 
 Login: `ubuntu` / `ubuntu`.
 
+Testing without the X13: 2-VM local copy of the cluster on one Windows PC, see [local/README.md](local/README.md).
+
 Network:
 - X13 VMs: one NIC on the routed network `usth-route` (10.42.1.0/24), gateway = the X13 (10.42.1.1)
 - Internet for the X13 VMs: one masquerade rule on the X13 (for out of wifi subnet traffic)
@@ -73,9 +75,10 @@ ansible-playbook playbooks/site.yml
 ansible-playbook playbooks/ping.yml
 ```
 
-`site.yml` installs HDFS and Spark standalone and starts them as systemd services (`hdfs-namenode` + `spark-master` on master, `hdfs-datanode` + `spark-worker` on the workers).
+`site.yml` installs HDFS and Spark standalone and starts them as systemd services (`hdfs-namenode` + `spark-master` + `spark-history` on master, `hdfs-datanode` + `spark-worker` on the workers).
+A second play (`apps` role, master only) installs DuckDB and builds the apps of `apps/` into `/home/ubuntu/apps/compression-bench.jar`.
 
-Web UIs (from the X13): NameNode http://10.42.1.10:9870, Spark http://10.42.1.10:8080.
+Web UIs (from the X13): NameNode http://10.42.1.10:9870, Spark http://10.42.1.10:8080, Spark History Server (metrics of finished apps, REST API under `/api/v1`) http://10.42.1.10:18080.
 
 Check (on master):
 
