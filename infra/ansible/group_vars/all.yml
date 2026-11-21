@@ -1,4 +1,4 @@
-x13_wifi_ip: 192.168.101.14
+x13_wifi_ip: 192.168.122.10
 
 cluster_hosts:
   master: 10.42.1.10
