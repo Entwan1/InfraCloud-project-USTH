@@ -1,0 +1,19 @@
+# System metrics collection during the runs (sysstat, installed by the common role).
+# experiments/run.py calls sar-start / sar-stop on every node around each run.
+
+- name: Monitoring scripts (sar-start, sar-stop)
+  ansible.builtin.copy:
+    src: "{{ item }}.sh"
+    dest: /usr/local/bin/{{ item }}
+    mode: "0755"
+  loop:
+    - sar-start
+    - sar-stop
+
+- name: Metrics directory
+  ansible.builtin.file:
+    path: /home/ubuntu/metrics
+    state: directory
+    owner: ubuntu
+    group: ubuntu
+    mode: "0755"
