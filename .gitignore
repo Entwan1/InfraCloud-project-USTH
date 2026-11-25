@@ -30,3 +30,6 @@ infra/ansible/*local.yml
 # Raw sysstat binaries (the CSV converted by sar-stop are kept)
 results/raw/
 analysis/.venv/
+
+# Analysis outputs
+analysis/output/*

@@ -25,12 +25,15 @@ Prerequisites: `site.yml` deployed (it installs `sar-start` / `sar-stop` on the 
 ```bash
 python3 experiments/run.py --dry-run                                   # list the runs
 python3 experiments/run.py --nodes master,worker1 --sizes 1 --reps 1   # quick test on 2 VMs
+python3 experiments/run.py --sizes 5,10 --reps 1 --configs C0,C3-zstd  # calibration: duration per app and size
 python3 experiments/run.py --sizes 1,5,10,20 --reps 5                  # full campaign
 ```
 
-Ctrl-C at any time: running the same command again skips the runs already `ok` in `results/runs.csv` (failed runs are retried). Runs are executed in a shuffled order (always the same).
+Ctrl-C at any time: running the same command again skips the runs already `ok` in `results/runs.csv` (failed runs are retried). Runs are executed in a shuffled order (always the same). A `spark-submit` still running after 20 min (`SUBMIT_TIMEOUT_S`) is killed and the run marked failed.
 
 ## What one run does
+
+Steps 1, 2 and 4 are done on all the nodes at the same time, so their sar recordings start and stop together.
 
 1. Drops the page cache on every node, then reloads Java / Spark / Hadoop into it (so that only the HDFS data is read from disk)
 2. `sar-start <run_id>` on every node (one system sample per second)

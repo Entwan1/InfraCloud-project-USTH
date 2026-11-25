@@ -4,6 +4,7 @@ Runs the measurement campaign and stores the results in results/.
 Run it from the machine hosting master:
   python3 experiments/run.py --dry-run                                  # list the runs
   python3 experiments/run.py --nodes master,worker1 --sizes 1 --reps 1  # test on 2 VMs
+  python3 experiments/run.py --sizes 5,10 --reps 1 --configs C0,C3-zstd # calibration
   python3 experiments/run.py --sizes 1,5,10,20 --reps 5                 # full campaign
 
 Ctrl-C at any time: running the same command again resumes where it stopped.
@@ -15,6 +16,7 @@ import json
 import random
 import shutil
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from cluster import copy_from, find_spark_app, history_api, read_nodes, ssh
@@ -24,7 +26,7 @@ RUNS_CSV = RESULTS / "runs.csv"
 
 JAR = "/home/ubuntu/apps/compression-bench.jar"
 APPS = {"sort": "SortApp", "hash": "HashApp", "joinagg": "JoinAggApp"}
-HASH_ROUNDS = 200
+HASH_ROUNDS = 100
 SORT_OUTPUT = "/out/sort"
 
 CONFIGS = [
@@ -35,6 +37,7 @@ CONFIGS = [
 
 IDLE_MARGIN_S = 3            # removed again by analysis/sar.py
 PAUSE_BETWEEN_RUNS_S = 5
+SUBMIT_TIMEOUT_S = 1200      # a stuck run is killed and marked failed, the campaign goes on
 
 # Drop the page cache, otherwise HDFS reads the data back from RAM after the first run.
 # Then read Java, Spark and Hadoop again to put them back in the cache: otherwise the
@@ -90,18 +93,29 @@ def hdfs_size(master_ip, path):
     return int(ssh(master_ip, f"hdfs dfs -du -s {path}").stdout.split()[0])
 
 
+def on_all_nodes(nodes, function):
+    """Calls function(name, ip) for every node at the same time, re-raises the first error."""
+    with ThreadPoolExecutor(len(nodes)) as pool:
+        futures = [pool.submit(function, name, ip) for name, ip in nodes.items()]
+        for future in futures:
+            future.result()
+
+
+# Every step is done on all the nodes at the same time, so that the sar recordings
+# of the nodes start and stop together (only IDLE_MARGIN_S of idle time on each side).
 def start_monitoring(nodes, run_id):
-    for ip in nodes.values():
-        ssh(ip, DROP_CACHES_AND_WARM_JARS)
-        ssh(ip, f"sar-start {run_id}")
+    on_all_nodes(nodes, lambda name, ip: ssh(ip, DROP_CACHES_AND_WARM_JARS))
+    on_all_nodes(nodes, lambda name, ip: ssh(ip, f"sar-start {run_id}"))
 
 
 def stop_monitoring(nodes, run_id, raw_dir):
     """Stops sar and copies its CSV files to raw_dir/<node>/."""
-    for name, ip in nodes.items():
-        ssh(ip, f"sar-stop {run_id}")
+    on_all_nodes(nodes, lambda name, ip: ssh(ip, f"sar-stop {run_id}"))
+
+    def collect(name, ip):
         copy_from(ip, f"metrics/{run_id}", raw_dir / name)
         ssh(ip, f"rm -rf metrics/{run_id}")
+    on_all_nodes(nodes, collect)
 
 
 def spark_metrics(master_ip, run_id, confs, raw_dir):
@@ -138,12 +152,14 @@ def run_one(nodes, app, sf, config, storage, shuffle, rep):
     start_monitoring(nodes, run_id)
     time.sleep(IDLE_MARGIN_S)
     start = time.time()
-    result = ssh(master, command, check=False)
+    result = ssh(master, f"timeout {SUBMIT_TIMEOUT_S} {command}", check=False)
     wall_ms = round((time.time() - start) * 1000)
     time.sleep(IDLE_MARGIN_S)
     stop_monitoring(nodes, run_id, raw_dir)
 
     (raw_dir / "submit.log").write_text(command + "\n\n" + result.stdout + "\n" + result.stderr)
+    if result.returncode == 124:     # exit code of timeout
+        raise RuntimeError(f"spark-submit killed after {SUBMIT_TIMEOUT_S} s, see {raw_dir / 'submit.log'}")
     if result.returncode != 0:
         raise RuntimeError(f"spark-submit failed, see {raw_dir / 'submit.log'}")
 
@@ -197,6 +213,9 @@ def main():
     parser.add_argument("--nodes", help="e.g. master,worker1 (default: every VM of group_vars/all.yml)")
     parser.add_argument("--sizes", default="1", help="TPC-H scale factors, e.g. 1,5,10,20")
     parser.add_argument("--reps", type=int, default=5, help="repetitions of each run")
+    parser.add_argument("--apps", default=",".join(APPS), help="subset of the apps, e.g. sort,hash")
+    parser.add_argument("--configs", default=",".join(c[0] for c in CONFIGS),
+                        help="subset of the configurations, e.g. C0,C3-zstd")
     parser.add_argument("--dry-run", action="store_true", help="list the runs without running them")
     args = parser.parse_args()
 
@@ -204,12 +223,17 @@ def main():
     if args.nodes:
         nodes = {name: nodes[name] for name in args.nodes.split(",")}
     sizes = args.sizes.split(",")
+    apps = args.apps.split(",")
+    configs = [c for c in CONFIGS if c[0] in args.configs.split(",")]
+    unknown = (set(apps) - set(APPS)) | (set(args.configs.split(",")) - {c[0] for c in CONFIGS})
+    if unknown:
+        parser.error(f"unknown app or configuration: {', '.join(sorted(unknown))}")
 
     done = runs_already_done()
     todo = [(app, sf, config, storage, shuffle, rep)
-            for app in APPS
+            for app in apps
             for sf in sizes
-            for config, storage, shuffle in CONFIGS
+            for config, storage, shuffle in configs
             for rep in range(1, args.reps + 1)
             if make_run_id(app, sf, config, rep) not in done]
     # Random order: a drift of the network or of a machine during the campaign

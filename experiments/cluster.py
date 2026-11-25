@@ -13,7 +13,9 @@ HISTORY_SERVER_TIMEOUT_S = 180
 GROUP_VARS = Path(__file__).resolve().parent.parent / "infra/ansible/group_vars/all.yml"
 SSH_KEY = Path("~/.ssh/usth_ed25519").expanduser()
 SSH_OPTIONS = ["-i", str(SSH_KEY), "-o", "StrictHostKeyChecking=no",
-               "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR"]
+               "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR",
+               # Give up after ~1 min without an answer (Wi-Fi drop) instead of hanging forever
+               "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=4"]
 
 
 def read_nodes():

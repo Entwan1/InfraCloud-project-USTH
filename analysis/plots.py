@@ -29,6 +29,12 @@ def at_largest_size(summary):
     return summary[summary["sf"] == summary["sf"].max()]
 
 
+def value_of(summary, app, config, column):
+    """Value of one (app, config) line, NaN if that config was not run (partial campaign)."""
+    rows = summary[(summary["app"] == app) & (summary["config"] == config)][column]
+    return rows.iloc[0] if len(rows) else float("nan")
+
+
 def plot_vs_size(summary, metric, ylabel, title, filename, types=("C0", "C1", "C2", "C3")):
     """Figures 1 to 4: a metric vs the dataset size.
 
@@ -71,14 +77,15 @@ def plot_compression_ratio(summary, filename):
     largest = at_largest_size(summary)
 
     def value(app, config, metric):
-        return largest[(largest["app"] == app) & (largest["config"] == config)][f"{metric}_mean"].iloc[0]
+        return value_of(largest, app, config, f"{metric}_mean")
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.5))
 
     for i, c in enumerate(["snappy", "zstd"]):
         ratio = value("sort", "C0", "dataset_bytes") / value("sort", f"C1-{c}", "dataset_bytes")
         ax1.bar(i, ratio, color=COLORS[c])
-        ax1.text(i, ratio, f"×{ratio:.2f}", ha="center", va="bottom")
+        if ratio == ratio:      # not NaN
+            ax1.text(i, ratio, f"×{ratio:.2f}", ha="center", va="bottom")
     ax1.set_xticks([0, 1], ["snappy", "zstd"])
     ax1.set_title("Storage: dataset size without / with compression")
 
@@ -133,8 +140,7 @@ def plot_time_vs_workload(summary, filename):
     width = 0.8 / len(COMPRESSED_CONFIGS)
     fig, ax = plt.subplots(figsize=(11, 4.5))
     for i, config in enumerate(COMPRESSED_CONFIGS):
-        values = [largest[(largest["app"] == app) & (largest["config"] == config)]["time_vs_c0_pct"].iloc[0]
-                  for app in APPS]
+        values = [value_of(largest, app, config, "time_vs_c0_pct") for app in APPS]
         ax.bar([j - 0.4 + width * (i + 0.5) for j in range(3)], values, width, label=config,
                color=COLORS[codec(config)], hatch={"C1": "", "C2": "//", "C3": "xx"}[config_type(config)],
                edgecolor="white")
