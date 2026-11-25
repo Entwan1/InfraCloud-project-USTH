@@ -2,10 +2,10 @@
 # runs a Spark Worker. The daemons are systemd services (spark-master / spark-worker)
 # running as ubuntu. Jobs are submitted from master (spark-submit, client mode).
 
-# Download first (with retries: the Apache CDN sometimes stalls), then extract
+# Download from the Apache archive, with retries, then extract
 - name: Download Spark
   ansible.builtin.get_url:
-    url: https://dlcdn.apache.org/spark/spark-{{ spark_version }}/spark-{{ spark_version }}-bin-hadoop3.tgz
+    url: https://archive.apache.org/dist/spark/spark-{{ spark_version }}/spark-{{ spark_version }}-bin-hadoop3.tgz
     dest: /opt/spark-{{ spark_version }}-bin-hadoop3.tgz
     mode: "0644"
     timeout: 60
