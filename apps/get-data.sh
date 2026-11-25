@@ -1,45 +1,33 @@
 #!/bin/bash
-# Prépare les données TPC-H d'un scale factor
-# ./get-data.sh <scaleFactor>
-# Sur le master seulement
-
+# Generates the TPC-H lineitem table of one scale factor and stores it in HDFS as text,
+# one copy per codec: /bench/sf<SF>/{none,snappy,zstd}/part-*
+# Usage (on master): ~/apps/get-data.sh <scaleFactor>
 set -e
 
-WORK_DIR=$HOME/tpch-work
-
-if [ -z "$1" ]; then
-    echo "Usage : ./get-data.sh <scaleFactor>"
-    exit 1
-fi
-
 SF=$1
-LOCAL_DIR=$WORK_DIR/sf$SF
-DB=$LOCAL_DIR/tpch.db
+FILES=$((12 * SF))     # 12 x SF files of ~60 MB: one file = one HDFS block = one task
+LOCAL_DIR=$HOME/tpch-work/sf$SF
 OUT=/bench/sf$SF
+JAR=$HOME/apps/compression-bench.jar
 
-echo "== 1. Génération TPC-H SF$SF avec DuckDB dans $LOCAL_DIR"
+echo "== 1. TPC-H SF$SF with DuckDB, lineitem exported as text"
 rm -rf "$LOCAL_DIR"
 mkdir -p "$LOCAL_DIR"
-duckdb "$DB" -c "INSTALL tpch; LOAD tpch; CALL dbgen(sf=$SF);"
+# memory_limit: master has ~2 GB free, DuckDB defaults to 80% of the RAM and gets OOM-killed
+# from SF5 on. Above the limit it spills to disk.
+duckdb "$LOCAL_DIR/tpch.db" -c "SET memory_limit='1GB'; INSTALL tpch; LOAD tpch; CALL dbgen(sf=$SF);"
+duckdb "$LOCAL_DIR/tpch.db" -c "SET memory_limit='1GB';
+    COPY lineitem TO '$LOCAL_DIR/lineitem.tbl' (FORMAT csv, DELIMITER '|', HEADER false);"
 
+echo "== 2. Raw file to HDFS"
 hdfs dfs -mkdir -p "$OUT"
-
-for CODEC in none snappy zstd; do
-    if [ "$CODEC" = "none" ]; then DUCK_CODEC=uncompressed; else DUCK_CODEC=$CODEC; fi
-
-    echo "== 2. Version $CODEC : export Parquet"
-    mkdir -p "$LOCAL_DIR/$CODEC/lineitem" "$LOCAL_DIR/$CODEC/orders"
-    duckdb "$DB" -c "
-        COPY lineitem TO '$LOCAL_DIR/$CODEC/lineitem/data.parquet' (FORMAT parquet, COMPRESSION $DUCK_CODEC);
-        COPY orders   TO '$LOCAL_DIR/$CODEC/orders/data.parquet'   (FORMAT parquet, COMPRESSION $DUCK_CODEC);"
-
-    echo "== 2. Version $CODEC : copie dans HDFS puis suppression locale"
-    hdfs dfs -put -f "$LOCAL_DIR/$CODEC" "$OUT/"
-    rm -rf "$LOCAL_DIR/$CODEC"
-done
-
-echo "== 3. Nettoyage"
+hdfs dfs -put -f "$LOCAL_DIR/lineitem.tbl" "$OUT/raw.tbl"
 rm -rf "$LOCAL_DIR"
 
-echo "== Terminé. Tailles obtenues :"
+echo "== 3. One copy per codec (PrepareApp)"
+for CODEC in none snappy zstd; do
+    hdfs dfs -rm -r -f "$OUT/$CODEC"
+    spark-submit --class PrepareApp "$JAR" "$OUT/raw.tbl" "$OUT/$CODEC" $CODEC $FILES
+done
+hdfs dfs -rm "$OUT/raw.tbl"
 hdfs dfs -du -h "$OUT"

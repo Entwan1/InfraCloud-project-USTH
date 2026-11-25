@@ -6,11 +6,8 @@ set -euo pipefail
 d=$HOME/metrics/$1
 [ -d "$d" ] || { echo "sar-stop: $d does not exist" >&2; exit 1; }
 
-if [ -f "$d/sadc.pid" ]; then
-    kill "$(cat "$d/sadc.pid")" 2>/dev/null || true
-    rm -f "$d/sadc.pid"
-    sleep 1
-fi
+# Only one run at a time: the sadc of this user is the one of this run
+pkill -u "$(id -u)" -x sadc && sleep 1 || true
 
 cd "$d"
 [ -s sar.bin ] || { echo "sar-stop: no sar.bin in $d" >&2; cat sadc.log >&2 2>/dev/null; exit 1; }

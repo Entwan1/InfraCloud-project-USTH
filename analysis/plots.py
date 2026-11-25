@@ -4,8 +4,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-APPS = ["sort", "joinagg", "hash"]
-APP_NAMES = {"sort": "SortApp (I/O-bound)", "joinagg": "JoinAggApp (balanced)", "hash": "HashApp (CPU-bound)"}
+APPS = ["sort", "agg", "hash"]
+APP_NAMES = {"sort": "SortApp (I/O-bound)", "agg": "AggApp (balanced)", "hash": "HashApp (CPU-bound)"}
 CONFIGS = ["C0", "C1-snappy", "C2-snappy", "C3-snappy", "C1-zstd", "C2-zstd", "C3-zstd"]
 COMPRESSED_CONFIGS = [c for c in CONFIGS if c != "C0"]
 
@@ -168,7 +168,7 @@ def plot_characterization(summary, filename):
     for ax, (metric, title) in zip(axes, panels):
         ax.bar(range(3), [c0.loc[app, f"{metric}_mean"] for app in APPS],
                color=["tab:orange", "tab:purple", "tab:green"])
-        ax.set_xticks(range(3), ["Sort", "JoinAgg", "Hash"])
+        ax.set_xticks(range(3), ["Sort", "Agg", "Hash"])
         ax.set_title(title, fontsize=9)
         ax.grid(axis="y", alpha=0.3)
     fig.suptitle(f"Workload characterization without compression (C0, SF {summary['sf'].max():g})")

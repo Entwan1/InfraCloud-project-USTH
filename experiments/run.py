@@ -4,8 +4,8 @@ Runs the measurement campaign and stores the results in results/.
 Run it from the machine hosting master:
   python3 experiments/run.py --dry-run                                  # list the runs
   python3 experiments/run.py --nodes master,worker1 --sizes 1 --reps 1  # test on 2 VMs
-  python3 experiments/run.py --sizes 5,10 --reps 1 --configs C0,C3-zstd # calibration
-  python3 experiments/run.py --sizes 1,5,10,20 --reps 5                 # full campaign
+  python3 experiments/run.py --sizes 10 --reps 1 --configs C0,C3-zstd   # calibration
+  python3 experiments/run.py --sizes 1,5,10 --reps 5                    # full campaign
 
 Ctrl-C at any time: running the same command again resumes where it stopped.
 """
@@ -25,9 +25,10 @@ RESULTS = Path(__file__).resolve().parent.parent / "results"
 RUNS_CSV = RESULTS / "runs.csv"
 
 JAR = "/home/ubuntu/apps/compression-bench.jar"
-APPS = {"sort": "SortApp", "hash": "HashApp", "joinagg": "JoinAggApp"}
-HASH_ROUNDS = 100
-SORT_OUTPUT = "/out/sort"
+APPS = {"sort": "SortApp", "hash": "HashApp", "agg": "AggApp"}
+HASH_ROUNDS = 100           # SHA-256 rounds per line: CPU-bound
+AGG_ROUNDS = 10             # a few rounds: balanced (see apps/README.md)
+OUTPUT = "/out/result"       # written by every app, deleted before each run
 
 CONFIGS = [
     ("C0", "none", "none"),
@@ -50,7 +51,7 @@ DROP_CACHES_AND_WARM_JARS = (
 COLUMNS = ["run_id", "status", "error", "app", "sf", "config", "storage_codec", "shuffle_codec", "rep",
            "app_id", "conf_ok", "wall_ms", "app_time_ms", "executor_run_ms", "executor_cpu_ms",
            "input_bytes", "output_bytes", "shuffle_read_bytes", "shuffle_write_bytes", "shuffle_time_ms",
-           "dataset_bytes", "sort_output_bytes"]
+           "dataset_bytes", "output_size_bytes"]
 
 
 def make_run_id(app, sf, config, rep):
@@ -65,7 +66,6 @@ def spark_confs(run_id, storage, shuffle):
     compress_shuffle = "true" if shuffle != "none" else "false"
     confs = {
         "spark.bench.runId": run_id,
-        "spark.sql.parquet.compression.codec": storage,
         "spark.shuffle.compress": compress_shuffle,
         "spark.shuffle.spill.compress": compress_shuffle,
     }
@@ -76,7 +76,10 @@ def spark_confs(run_id, storage, shuffle):
 
 def spark_submit_command(app, sf, storage, confs):
     input_dir = f"/bench/sf{sf}/{storage}"
-    app_args = {"sort": f"{input_dir} {SORT_OUTPUT}", "hash": f"{input_dir} {HASH_ROUNDS}", "joinagg": input_dir}[app]
+    # The storage codec is also the codec of the files written by the app
+    app_args = {"sort": f"{input_dir} {OUTPUT} {storage}",
+                "hash": f"{input_dir} {OUTPUT} {storage} {HASH_ROUNDS}",
+                "agg": f"{input_dir} {OUTPUT} {storage} {AGG_ROUNDS}"}[app]
     options = " ".join(f"--conf {key}={value}" for key, value in confs.items())
     return f"spark-submit {options} --class {APPS[app]} {JAR} {app_args}"
 
@@ -148,6 +151,7 @@ def run_one(nodes, app, sf, config, storage, shuffle, rep):
 
     confs = spark_confs(run_id, storage, shuffle)
     command = spark_submit_command(app, sf, storage, confs)
+    ssh(master, f"hdfs dfs -rm -r -f -skipTrash {OUTPUT}")   # saveAsTextFile fails if it exists
 
     start_monitoring(nodes, run_id)
     time.sleep(IDLE_MARGIN_S)
@@ -171,9 +175,7 @@ def run_one(nodes, app, sf, config, storage, shuffle, rep):
         **spark_metrics(master, run_id, confs, raw_dir),
         "dataset_bytes": hdfs_size(master, f"/bench/sf{sf}/{storage}"),
     }
-    if app == "sort":
-        row["sort_output_bytes"] = hdfs_size(master, SORT_OUTPUT)
-        ssh(master, f"hdfs dfs -rm -r -f -skipTrash {SORT_OUTPUT}")
+    row["output_size_bytes"] = hdfs_size(master, OUTPUT)
     return row
 
 

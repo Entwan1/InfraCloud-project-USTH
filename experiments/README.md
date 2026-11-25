@@ -9,14 +9,14 @@ Measurement campaign. Run it **from the machine hosting master** (it needs SSH a
 
 ## Configurations
 
-| Config | Storage compressed (HDFS input + SortApp output) | Shuffle compressed |
+| Config | Storage compressed (HDFS input + files written by the app) | Shuffle compressed |
 | --- | --- | --- |
 | `C0` | no | no |
 | `C1-<codec>` | yes | no |
 | `C2-<codec>` | no | yes |
 | `C3-<codec>` | yes | yes |
 
-Codecs: snappy and zstd, so 7 configurations. Parameters (apps, configs, HashApp rounds) are constants at the top of `run.py`.
+Codecs: snappy and zstd, so 7 configurations. Parameters (apps, configs, HashApp and AggApp rounds) are constants at the top of `run.py`.
 
 ## Usage
 
@@ -25,11 +25,11 @@ Prerequisites: `site.yml` deployed (it installs `sar-start` / `sar-stop` on the 
 ```bash
 python3 experiments/run.py --dry-run                                   # list the runs
 python3 experiments/run.py --nodes master,worker1 --sizes 1 --reps 1   # quick test on 2 VMs
-python3 experiments/run.py --sizes 5,10 --reps 1 --configs C0,C3-zstd  # calibration: duration per app and size
-python3 experiments/run.py --sizes 1,5,10,20 --reps 5                  # full campaign
+python3 experiments/run.py --sizes 10 --reps 1 --configs C0,C3-zstd    # calibration: duration per app
+python3 experiments/run.py --sizes 1,5,10 --reps 5                     # full campaign
 ```
 
-Ctrl-C at any time: running the same command again skips the runs already `ok` in `results/runs.csv` (failed runs are retried). Runs are executed in a shuffled order (always the same). A `spark-submit` still running after 20 min (`SUBMIT_TIMEOUT_S`) is killed and the run marked failed.
+Ctrl-C at any time: running the same command again skips the runs already `ok` in `results/runs.csv` (failed runs are retried). Runs are executed in a random order. A `spark-submit` still running after 20 min (`SUBMIT_TIMEOUT_S`) is killed and the run marked failed.
 
 ## What one run does
 
@@ -53,4 +53,4 @@ Steps 1, 2 and 4 are done on all the nodes at the same time, so their sar record
 | `input_bytes`, `output_bytes` | read from / written to HDFS |
 | `shuffle_read_bytes`, `shuffle_write_bytes` | shuffle volume (compressed size when shuffle compression is on) |
 | `shuffle_time_ms` | shuffle write time + time waiting for shuffle data |
-| `dataset_bytes`, `sort_output_bytes` | HDFS size of the input, and of the SortApp output |
+| `dataset_bytes`, `output_size_bytes` | HDFS size of the input, and of what the app wrote |

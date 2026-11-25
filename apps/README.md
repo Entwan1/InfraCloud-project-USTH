@@ -1,30 +1,42 @@
 # apps
 
 Spark applications, built into `compression-bench.jar` on master by Ansible (`apps` role, copied to `/home/ubuntu/apps`).
+They follow the WordCount of the labs: `JavaSparkContext`, `textFile`, `mapToPair`, `reduceByKey` / `sortByKey`, `saveAsTextFile`.
 
-| Class | Profile | Usage |
-| --- | --- | --- |
-| `SortApp` | I/O-bound: sort `lineitem` by `l_partkey` | `SortApp <inputDir> <outputDir>` |
-| `HashApp` | CPU-bound: N times SHA-256 on `l_comment`, by `l_shipmode` | `HashApp <inputDir> <rounds>` |
-| `JoinAggApp` | Balanced: join `lineitem` / `orders`, revenue by (priority, ship mode) | `JoinAggApp <inputDir>` |
+Data: the TPC-H `lineitem` table as text, one line per row, fields separated by `|`
+(field 0 `l_orderkey`, 1 `l_partkey`, 5 `l_extendedprice`, 14 `l_shipmode`, 15 `l_comment`).
 
-Each app prints `RESULT app=... input=... time_ms=...`.
+| Class | Profile | What it does | Usage |
+| --- | --- | --- | --- |
+| `SortApp` | I/O-bound | sorts every line by `l_partkey` and writes them back | `SortApp <inputDir> <outputDir> <codec>` |
+| `HashApp` | CPU-bound | N times SHA-256 on `l_comment`, sum per `l_shipmode` | `HashApp <inputDir> <outputDir> <codec> <rounds>` |
+| `AggApp` | Balanced | total price + checksum of `l_comment` (a few SHA-256 rounds) per order (`reduceByKey`) | `AggApp <inputDir> <outputDir> <codec> <rounds>` |
+| `PrepareApp` | (data) | rewrites the raw file into N files with a codec | `PrepareApp <rawFile> <outputDir> <codec> <nbFiles>` |
 
-Spark is configured without compression by default. Compression is enabled per run with `--conf` (see `infra/ansible/playbooks/roles/spark/templates/spark-defaults.conf.j2`). The input codec is chosen by the data directory: `/bench/sf<SF>/{none,snappy,zstd}`.
+`<codec>` = `none`, `snappy` or `zstd`: codec of the files written by the app (storage compression of the output).
+The input codec is chosen by the data directory: `/bench/sf<SF>/{none,snappy,zstd}`.
+Each app prints `RESULT app=... time_ms=...`.
+
+Rounds used by `experiments/run.py`: HashApp 100, AggApp 10. Measured at SF10 without compression (C0),
+share of the executor time spent on CPU: SortApp ~38 %, AggApp ~63 %, HashApp ~96 %
+(with C3-zstd: ~73 %, ~76 %, ~96 %: compression adds CPU).
+
+Shuffle compression is off by default (`spark-defaults.conf`) and enabled per run with `--conf`.
 
 - `build.sh`: `src/*.java` -> `compression-bench.jar`
-- `check-profile.sh <appId>`: Check the CPU usage of the apps
-- `get-data.sh <SF>`: Generate the TPC-H data with DuckDB as Parquet in HDFS, one copy per codec:
-  `/bench/sf<SF>/{none,snappy,zstd}/{lineitem,orders}`
+- `get-data.sh <SF>`: generates `lineitem` with DuckDB, then one copy per codec in HDFS, each cut into
+  `12 x SF` files of ~60 MB. A text file compressed with snappy or zstd cannot be split (one file = one task),
+  so every copy has the same number of files, hence the same number of tasks.
+- `check-profile.sh <appId>`: CPU usage of an app, per stage
 
 ```bash
 cd ~/apps
 ./get-data.sh 1
-spark-submit --conf spark.sql.parquet.compression.codec=snappy \
-  --conf spark.shuffle.compress=true \
+spark-submit --conf spark.shuffle.compress=true \
   --conf spark.shuffle.spill.compress=true \
-  --conf spark.io.compression.codec=snappy \
-  --class SortApp compression-bench.jar /bench/sf5/snappy /out/sort
+  --conf spark.io.compression.codec=zstd \
+  --class SortApp compression-bench.jar /bench/sf1/zstd /out/result zstd
+hdfs dfs -rm -r -skipTrash /out/result     # saveAsTextFile fails if the directory exists
 ```
 
 ## Checking an app's profile by hand

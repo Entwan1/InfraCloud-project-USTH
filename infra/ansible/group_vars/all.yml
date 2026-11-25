@@ -30,7 +30,6 @@ spark_home: /opt/spark-{{ spark_version }}-bin-hadoop3
 spark_local_dir: /home/ubuntu/spark-local   # shuffle files on disk cuz /tmp is a tmpfs
 spark_worker_memory: 3g          # per worker VM (5 GB RAM, the rest for the DataNode and the OS)
 spark_daemon_memory: 512m        # Master / Worker / History Server daemons
-spark_partitions: 64             # spark.default.parallelism and spark.sql.shuffle.partitions
 
 # --- Applications (master) ---
 repo_root: "{{ playbook_dir }}/../../.."

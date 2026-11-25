@@ -4,12 +4,13 @@
 set -euo pipefail
 [ $# -eq 1 ] || { echo "Usage: sar-start <run_id>" >&2; exit 1; }
 d=$HOME/metrics/$1
-mkdir -p "$d"
 
-# Already started for this run: nothing to do
-if [ -f "$d/sadc.pid" ] && kill -0 "$(cat "$d/sadc.pid")" 2>/dev/null; then
-    exit 0
-fi
+# Start from a clean state: a failed or interrupted attempt may have left its sadc
+# running (orphan) and its samples in $d (sadc appends to an existing sar.bin).
+# Only one run at a time, so every sadc of this user is a leftover.
+pkill -u "$(id -u)" -x sadc || true
+rm -rf "$d"
+mkdir -p "$d"
 
 # sadc directly (not sar -o): a single process, easy to stop cleanly.
 # Its location depends on the distribution / sysstat version.
@@ -21,11 +22,10 @@ done
 
 # XALL = every activity, disks included
 nohup "$SADC" -S XALL 1 "$d/sar.bin" </dev/null >"$d/sadc.log" 2>&1 &
-echo $! > "$d/sadc.pid"
 
 # Check that sadc is still running and has created its file
 sleep 1.5
-if ! kill -0 "$(cat "$d/sadc.pid")" 2>/dev/null || [ ! -s "$d/sar.bin" ]; then
+if ! pgrep -u "$(id -u)" -x sadc >/dev/null || [ ! -s "$d/sar.bin" ]; then
     echo "sar-start: sadc is not running ($SADC)" >&2
     cat "$d/sadc.log" >&2
     exit 1

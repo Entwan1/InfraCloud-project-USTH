@@ -9,8 +9,6 @@
 
 Login: `ubuntu` / `ubuntu`.
 
-Testing without the X13: 2-VM local copy of the cluster on one Windows PC, see [local/README.md](local/README.md).
-
 Network:
 - X13 VMs: one NIC on the routed network `usth-route` (10.42.1.0/24), gateway = the X13 (10.42.1.1)
 - Internet for the X13 VMs: one masquerade rule on the X13 (for out of wifi subnet traffic)

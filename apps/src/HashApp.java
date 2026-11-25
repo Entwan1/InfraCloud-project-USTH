@@ -1,47 +1,57 @@
-import org.apache.spark.api.java.JavaPairRDD;
-import org.apache.spark.api.java.JavaSparkContext;
-import org.apache.spark.sql.SparkSession;
-import scala.Tuple2;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
+import org.apache.hadoop.io.compress.CompressionCodec;
+import org.apache.hadoop.io.compress.SnappyCodec;
+import org.apache.hadoop.io.compress.ZStandardCodec;
+import org.apache.spark.SparkConf;
+import org.apache.spark.api.java.JavaPairRDD;
+import org.apache.spark.api.java.JavaSparkContext;
+
+import scala.Tuple2;
+
 /**
- * Application CPU bound : hache chaque commentaire de lineitem N fois,
- * puis ajoute le premier octet du résultat par mode d'expédition.
+ * CPU-bound application: hashes the comment of every lineitem line N times with SHA-256,
+ * then sums the first byte of the result per ship mode (7 modes).
+ * Same structure as the WordCount of the labs, with a heavy computation instead of the "1".
  *
- * HashApp <dossierDonnées> <nbTours>
- *
- * plus nbTours est grand plus l'utilisation du CPU est importante.
+ * Usage: HashApp <inputDir> <outputDir> <none|snappy|zstd> <rounds>
+ * The more rounds, the more CPU per line.
  */
 public class HashApp {
 
-    public static void main(String[] args) throws Exception {
-
+    public static void main(String[] args) {
         String inputDir = args[0];
-        int rounds = Integer.parseInt(args[1]);
+        String outputDir = args[1];
+        String codec = args[2];
+        int rounds = Integer.parseInt(args[3]);
 
-        SparkSession spark = SparkSession.builder().appName("HashApp").getOrCreate();
-        JavaSparkContext sc = new JavaSparkContext(spark.sparkContext());
-        long start = System.nanoTime();
+        SparkConf conf = new SparkConf().setAppName("HashApp");
+        JavaSparkContext sc = new JavaSparkContext(conf);
 
-        JavaPairRDD<String, Long> result = spark.read().parquet(inputDir + "/lineitem")
-            .select("l_shipmode", "l_comment")
-            .javaRDD()
-            .mapToPair(row -> new Tuple2<String, Long>(row.getString(0), hash(row.getString(1), rounds)))
+        long t1 = System.currentTimeMillis();
+
+        // field 14 = l_shipmode, field 15 = l_comment
+        JavaPairRDD<String, Long> sums = sc.textFile(inputDir)
+            .mapToPair(line -> {
+                String[] fields = line.split("\\|");
+                return new Tuple2<String, Long>(fields[14], hash(fields[15], rounds));
+            })
             .reduceByKey((a, b) -> a + b);
 
-        // 7 modes d'expédition
-        for (Tuple2<String, Long> t : result.collect()) {
-            System.out.println(t._1 + " " + t._2);
+        if (codec.equals("none")) {
+            sums.saveAsTextFile(outputDir);
+        } else {
+            Class<? extends CompressionCodec> codecClass = codec.equals("zstd") ? ZStandardCodec.class : SnappyCodec.class;
+            sums.saveAsTextFile(outputDir, codecClass);
         }
 
-        long timeMs = (System.nanoTime() - start) / 1_000_000;
-        System.out.println("RESULT app=hash input=" + inputDir + " time_ms=" + timeMs);
+        long t2 = System.currentTimeMillis();
+        System.out.println("RESULT app=hash input=" + inputDir + " time_ms=" + (t2 - t1));
         sc.close();
     }
 
-    /** Applique SHA-256 un nombre de fois defini et renvoie le premier octet */
+    /** Applies SHA-256 'rounds' times and returns the first byte of the result. */
     static long hash(String text, int rounds) throws Exception {
         MessageDigest sha = MessageDigest.getInstance("SHA-256");
         byte[] h = text.getBytes(StandardCharsets.UTF_8);
