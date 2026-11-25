@@ -2,7 +2,7 @@
 
 | VM | Host | IP | vCPU / RAM / disk |
 | --- | --- | --- | --- |
-| master | X13 (libvirt) | 10.42.1.10 | 2 / 3 GB / 20 GB |
+| master | X13 (libvirt) | 10.42.1.10 | 2 / 3 GB / 100 GB |
 | worker1 | X13 (libvirt) | 10.42.1.11 | 4 / 5 GB / 40 GB |
 | worker2 | Windows PC (VMware) | Wi-Fi DHCP | 4 / 5 GB / 40 GB |
 | worker3 | Windows PC (VMware) | Wi-Fi DHCP | 4 / 5 GB / 40 GB |
