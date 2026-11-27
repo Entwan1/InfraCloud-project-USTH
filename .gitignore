@@ -18,5 +18,3 @@ id_rsa*
 id_ed25519*
 !*.pub
 
-# sysstat binary files (~580 MB): the CSV files converted by sar-stop are kept
-results/raw/*

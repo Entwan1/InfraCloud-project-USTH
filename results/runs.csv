@@ -1,1 +1,1 @@
-run_id,status,error,app,sf,config,storage_codec,shuffle_codec,rep,app_id,conf_ok,wall_ms,app_time_ms,executor_run_ms,executor_cpu_ms,input_bytes,output_bytes,shuffle_read_bytes,shuffle_write_bytes,shuffle_time_ms,dataset_bytes,output_size_bytes
+run_id,app,sf,config,rep,start_ms,end_ms,cpu_ms,shuffle_time_ms,dataset_bytes

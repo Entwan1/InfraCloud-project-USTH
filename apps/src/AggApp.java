@@ -45,7 +45,7 @@ public class AggApp {
         }
 
         long t2 = System.currentTimeMillis();
-        System.out.println("RESULT app=agg input=" + inputDir + " time_ms=" + (t2 - t1));
+        System.out.println("RESULT app_id=" + sc.sc().applicationId() + " start_ms=" + t1 + " end_ms=" + t2);
         sc.close();
     }
 }

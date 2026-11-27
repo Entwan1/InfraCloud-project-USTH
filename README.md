@@ -11,7 +11,7 @@ Group: LACOTTE Luc, BERTIN Côme, ROURE Antoine
 - Ubuntu Server 26.04 cloud image (https://cloud-images.ubuntu.com/releases/resolute/release/)
 - Java 17, Hadoop 3.5.0 (HDFS only), Spark 3.5.9 standalone
 - Terraform (libvirt provider) and Ansible for the deployment, sysstat for the system metrics
-- Dataset: TPC-H `lineitem` table generated with DuckDB, scale factors 1, 5 and 10 (~1, 5 and 10 GB of text)
+- Dataset: TPC-H `lineitem` table generated with DuckDB, scale factors 1, 5 and 10 (0.77, 3.9 and 7.9 GB of text)
 
 ## Repository
 
@@ -28,7 +28,7 @@ report/       report
 
 1. Deploy the cluster: `infra/README.md`
 2. Generate the datasets on master: `~/apps/get-data.sh 1`, then 5 and 10 (`apps/README.md`)
-3. Run the campaign from the X13: `python3 experiments/run.py --sizes 1,5,10 --reps 5` (315 runs, ~7 h)
+3. Run the campaign from the X13: `python3 -u experiments/run.py 2>&1 | tee -a results/campaign.log` (315 runs, ~7 h)
 4. Run the codec micro-benchmark (`apps/README.md`)
 5. Compute the tables and figures: `python3 analysis/analyze.py` (`analysis/README.md`)
 

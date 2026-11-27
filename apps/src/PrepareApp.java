@@ -6,12 +6,9 @@ import org.apache.spark.api.java.JavaRDD;
 import org.apache.spark.api.java.JavaSparkContext;
 
 /**
- * Data preparation (run by get-data.sh, not measured by run.py): rewrites the raw lineitem
- * text file into <nbFiles> files, compressed with the given codec.
- *
- * A text file compressed with snappy or zstd cannot be split: one file = one task.
- * Every copy (none, snappy, zstd) is cut into the same number of files, so every copy is
- * read with the same number of tasks and only the codec changes between them.
+ * Data preparation (run by get-data.sh): rewrites the raw lineitem file into <nbFiles> files
+ * compressed with the given codec. A snappy or zstd text file cannot be split (one file = one task),
+ * so every copy gets the same number of files and is read with the same number of tasks.
  *
  * Usage: PrepareApp <rawFile> <outputDir> <none|snappy|zstd> <nbFiles>
  */
@@ -23,10 +20,7 @@ public class PrepareApp {
         String codec = args[2];
         int nbFiles = Integer.parseInt(args[3]);
 
-        SparkConf conf = new SparkConf().setAppName("PrepareApp");
-        JavaSparkContext sc = new JavaSparkContext(conf);
-
-        long t1 = System.currentTimeMillis();
+        JavaSparkContext sc = new JavaSparkContext(new SparkConf().setAppName("PrepareApp"));
 
         // nbFiles partitions of the same size, written as one file each (no shuffle)
         JavaRDD<String> lines = sc.textFile(rawFile, nbFiles);
@@ -37,9 +31,6 @@ public class PrepareApp {
             Class<? extends CompressionCodec> codecClass = codec.equals("zstd") ? ZStandardCodec.class : SnappyCodec.class;
             lines.saveAsTextFile(outputDir, codecClass);
         }
-
-        long t2 = System.currentTimeMillis();
-        System.out.println("RESULT app=prepare codec=" + codec + " time_ms=" + (t2 - t1));
         sc.close();
     }
 }
