@@ -1,35 +1,22 @@
-# Large images (put at the repo root, see infra/README.md)
+# Cloud images (at the repo root, see infra/README.md)
 *.img
 *.ova
 *.iso
 
-# Infra: files local to one machine
+# Local to one machine
 infra/.venv/
 infra/.generated/
 infra/terraform/.terraform/
 infra/terraform/*.tfstate
 infra/terraform/*.tfstate.*
+analysis/.venv/
+__pycache__/
+.~lock.*#
 
 # Private keys
 id_rsa*
 id_ed25519*
 !*.pub
 
-# Claude Code instructions (local only)
-CLAUDE.md
-
-# Misc
-__pycache__/
-.ipynb_checkpoints/
-.~lock.*#
-
-# Local testing infra
-infra/local/
-infra/ansible/*local.yml
-
-# Raw sysstat binaries (the CSV converted by sar-stop are kept)
-results/raw/
-analysis/.venv/
-
-# Analysis outputs
-analysis/output/*
+# sysstat binary files (~580 MB): the CSV files converted by sar-stop are kept
+results/raw/*

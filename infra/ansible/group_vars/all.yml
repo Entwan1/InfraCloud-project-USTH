@@ -13,8 +13,6 @@ route_subnet: 10.42.1.0/24
 base_packages:
   - openjdk-17-jdk-headless
   - sysstat
-  - iperf3
-  - fio
 
 java_home: /usr/lib/jvm/java-17-openjdk-amd64
 

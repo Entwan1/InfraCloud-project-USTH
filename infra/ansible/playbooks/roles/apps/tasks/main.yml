@@ -1,6 +1,5 @@
-# Applications, on master only
-# DuckDB CLI for TPC-H data generation
-# the Spark apps of the repo (apps/), built into compression-bench.jar
+# master only: DuckDB CLI (TPC-H data generation) and the Spark apps of apps/,
+# built into compression-bench.jar
 
 - name: Download DuckDB
   ansible.builtin.get_url:
@@ -59,7 +58,6 @@
   loop:
     - build.sh
     - get-data.sh
-    - check-profile.sh
 
 - name: Is the jar already built?
   ansible.builtin.stat:

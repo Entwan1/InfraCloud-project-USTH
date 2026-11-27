@@ -32,7 +32,7 @@
     - apt-daily-upgrade.timer
     - unattended-upgrades.service
 
-- name: Base packages (Java 17, measurement tools)
+- name: Base packages (Java 17, sysstat)
   ansible.builtin.apt:
     name: "{{ base_packages }}"
     update_cache: true

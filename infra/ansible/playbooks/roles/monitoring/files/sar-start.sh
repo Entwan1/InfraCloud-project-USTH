@@ -1,32 +1,17 @@
 #!/bin/bash
-# sar-start <run_id>: starts the sysstat collection (1 sample/s) for a run.
-# Samples go to ~/metrics/<run_id>/sar.bin, converted to CSV by sar-stop.
-set -euo pipefail
-[ $# -eq 1 ] || { echo "Usage: sar-start <run_id>" >&2; exit 1; }
-d=$HOME/metrics/$1
+# sar-start <run_id>: records the system activity every second in ~/metrics/<run_id>/sar.bin
+# until sar-stop is called. experiments/run.py calls it on every node before each run.
+set -eu
+dir=$HOME/metrics/$1
 
-# Start from a clean state: a failed or interrupted attempt may have left its sadc
-# running (orphan) and its samples in $d (sadc appends to an existing sar.bin).
-# Only one run at a time, so every sadc of this user is a leftover.
+# Only one run at a time: a sadc still running was left by an interrupted run
 pkill -u "$(id -u)" -x sadc || true
-rm -rf "$d"
-mkdir -p "$d"
+rm -rf "$dir"
+mkdir -p "$dir"
 
-# sadc directly (not sar -o): a single process, easy to stop cleanly.
-# Its location depends on the distribution / sysstat version.
-SADC=""
-for p in /usr/lib/sysstat/sadc /usr/libexec/sysstat/sadc /usr/lib64/sa/sadc /usr/lib/sa/sadc; do
-    if [ -x "$p" ]; then SADC=$p; break; fi
-done
-[ -n "$SADC" ] || { echo "sar-start: sadc not found (is sysstat installed?)" >&2; exit 1; }
+# sadc is the collector behind sar. -S XALL adds the per-disk statistics.
+nohup /usr/libexec/sysstat/sadc -S XALL 1 "$dir/sar.bin" > /dev/null 2>&1 &
 
-# XALL = every activity, disks included
-nohup "$SADC" -S XALL 1 "$d/sar.bin" </dev/null >"$d/sadc.log" 2>&1 &
-
-# Check that sadc is still running and has created its file
+# Fail now (and not at the end of the run) if sadc did not start
 sleep 1.5
-if ! pgrep -u "$(id -u)" -x sadc >/dev/null || [ ! -s "$d/sar.bin" ]; then
-    echo "sar-start: sadc is not running ($SADC)" >&2
-    cat "$d/sadc.log" >&2
-    exit 1
-fi
+pgrep -u "$(id -u)" -x sadc > /dev/null
