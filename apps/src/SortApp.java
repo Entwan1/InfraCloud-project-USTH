@@ -1,5 +1,5 @@
 import org.apache.hadoop.io.compress.CompressionCodec;
-import org.apache.hadoop.io.compress.SnappyCodec;
+import org.apache.hadoop.io.compress.Lz4Codec;
 import org.apache.hadoop.io.compress.ZStandardCodec;
 import org.apache.spark.SparkConf;
 import org.apache.spark.api.java.JavaRDD;
@@ -11,7 +11,7 @@ import scala.Tuple2;
  * I/O-bound application: sorts every line of lineitem by l_partkey and writes them back.
  * The whole table goes through the shuffle and is written again.
  *
- * Usage: SortApp <inputDir> <outputDir> <none|snappy|zstd>
+ * Usage: SortApp <inputDir> <outputDir> <none|lz4|zstd>
  * The last argument is the codec of the output files (storage compression).
  */
 public class SortApp {
@@ -35,7 +35,7 @@ public class SortApp {
         if (codec.equals("none")) {
             sorted.saveAsTextFile(outputDir);
         } else {
-            Class<? extends CompressionCodec> codecClass = codec.equals("zstd") ? ZStandardCodec.class : SnappyCodec.class;
+            Class<? extends CompressionCodec> codecClass = codec.equals("zstd") ? ZStandardCodec.class : Lz4Codec.class;
             sorted.saveAsTextFile(outputDir, codecClass);
         }
 

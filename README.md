@@ -1,7 +1,7 @@
 # InfraCloud-project-USTH
 
 Experimental evaluation of data compression in Spark (subject: `ProjectUSTH.pdf`): compression of
-the files stored in HDFS and compression of the shuffle, with snappy and zstd, on a 4-VM cluster
+the files stored in HDFS and compression of the shuffle, with lz4 and zstd, on a 4-VM cluster
 spread over two PCs.
 
 Group: LACOTTE Luc, BERTIN Côme, ROURE Antoine

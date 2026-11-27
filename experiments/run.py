@@ -30,7 +30,7 @@ APPS = {"sort": ("SortApp", ""), "agg": ("AggApp", "10"), "hash": ("HashApp", "1
 
 # Configuration: (storage codec, shuffle codec)
 CONFIGS = {"C0": ("none", "none"),
-           "C1-snappy": ("snappy", "none"), "C2-snappy": ("none", "snappy"), "C3-snappy": ("snappy", "snappy"),
+           "C1-lz4": ("lz4", "none"), "C2-lz4": ("none", "lz4"), "C3-lz4": ("lz4", "lz4"),
            "C1-zstd": ("zstd", "none"), "C2-zstd": ("none", "zstd"), "C3-zstd": ("zstd", "zstd")}
 
 # On every node before a run: delete the sar files of the previous run (already copied), empty the page

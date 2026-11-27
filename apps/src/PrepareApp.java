@@ -1,5 +1,5 @@
 import org.apache.hadoop.io.compress.CompressionCodec;
-import org.apache.hadoop.io.compress.SnappyCodec;
+import org.apache.hadoop.io.compress.Lz4Codec;
 import org.apache.hadoop.io.compress.ZStandardCodec;
 import org.apache.spark.SparkConf;
 import org.apache.spark.api.java.JavaRDD;
@@ -7,10 +7,10 @@ import org.apache.spark.api.java.JavaSparkContext;
 
 /**
  * Data preparation (run by get-data.sh): rewrites the raw lineitem file into <nbFiles> files
- * compressed with the given codec. A snappy or zstd text file cannot be split (one file = one task),
+ * compressed with the given codec. An lz4 or zstd text file cannot be split (one file = one task),
  * so every copy gets the same number of files and is read with the same number of tasks.
  *
- * Usage: PrepareApp <rawFile> <outputDir> <none|snappy|zstd> <nbFiles>
+ * Usage: PrepareApp <rawFile> <outputDir> <none|lz4|zstd> <nbFiles>
  */
 public class PrepareApp {
 
@@ -28,7 +28,7 @@ public class PrepareApp {
         if (codec.equals("none")) {
             lines.saveAsTextFile(outputDir);
         } else {
-            Class<? extends CompressionCodec> codecClass = codec.equals("zstd") ? ZStandardCodec.class : SnappyCodec.class;
+            Class<? extends CompressionCodec> codecClass = codec.equals("zstd") ? ZStandardCodec.class : Lz4Codec.class;
             lines.saveAsTextFile(outputDir, codecClass);
         }
         sc.close();

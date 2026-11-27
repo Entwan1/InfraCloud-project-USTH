@@ -1,5 +1,5 @@
 import org.apache.hadoop.io.compress.CompressionCodec;
-import org.apache.hadoop.io.compress.SnappyCodec;
+import org.apache.hadoop.io.compress.Lz4Codec;
 import org.apache.hadoop.io.compress.ZStandardCodec;
 import org.apache.spark.SparkConf;
 import org.apache.spark.api.java.JavaPairRDD;
@@ -13,7 +13,7 @@ import scala.Tuple2;
  * (price, checksum of the comment). The checksum is a few SHA-256 rounds (HashApp.hash):
  * a moderate computation per line, between SortApp (none) and HashApp (100 rounds).
  *
- * Usage: AggApp <inputDir> <outputDir> <none|snappy|zstd> <rounds>
+ * Usage: AggApp <inputDir> <outputDir> <none|lz4|zstd> <rounds>
  */
 public class AggApp {
 
@@ -40,7 +40,7 @@ public class AggApp {
         if (codec.equals("none")) {
             totals.saveAsTextFile(outputDir);
         } else {
-            Class<? extends CompressionCodec> codecClass = codec.equals("zstd") ? ZStandardCodec.class : SnappyCodec.class;
+            Class<? extends CompressionCodec> codecClass = codec.equals("zstd") ? ZStandardCodec.class : Lz4Codec.class;
             totals.saveAsTextFile(outputDir, codecClass);
         }
 

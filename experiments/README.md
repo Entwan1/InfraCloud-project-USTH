@@ -23,7 +23,8 @@ order. The runs already in `runs.csv` are skipped: after a stop or a crash, run 
 | `C2-<codec>` | no | yes |
 | `C3-<codec>` | yes | yes |
 
-Codecs: snappy and zstd.
+Codecs: lz4 (fastest, Spark's default shuffle codec) and zstd (best ratio among the codecs Spark
+can use for the shuffle), the two ends of the codec micro-benchmark (`apps/README.md`).
 
 ## One run
 

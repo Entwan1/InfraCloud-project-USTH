@@ -17,13 +17,13 @@ Data: the TPC-H `lineitem` table as text, one row per line, fields separated by 
 
 Arguments: `SortApp <inputDir> <outputDir> <codec>`; `AggApp` and `HashApp` take the number of rounds as 4th
 argument (chosen at SF10 without compression to get the 3 profiles, see fig. 8 of the analysis). `<codec>`
-(`none`, `snappy` or `zstd`) is the codec of the files written by the app; the input codec comes from the
-directory (`/bench/sf<SF>/{none,snappy,zstd}`). Each app prints `RESULT app_id=... start_ms=... end_ms=...`.
+(`none`, `lz4` or `zstd`) is the codec of the files written by the app; the input codec comes from the
+directory (`/bench/sf<SF>/{none,lz4,zstd}`). Each app prints `RESULT app_id=... start_ms=... end_ms=...`.
 
 Scripts:
 - `build.sh`: compiles `src/*.java` into `compression-bench.jar`
 - `get-data.sh <SF>`: generates `lineitem` with DuckDB, then writes one copy per codec in HDFS, each cut into
-  `12 * SF` files. A text file compressed with snappy or zstd cannot be split (one file = one task), so every
+  `12 * SF` files. A text file compressed with lz4 or zstd cannot be split (one file = one task), so every
   copy has the same number of files, hence the same number of tasks.
 
 On master:
@@ -39,13 +39,20 @@ hdfs dfs -rm -r /out/result     # saveAsTextFile fails if the directory exists
 
 ## Codec micro-benchmark
 
-`CodecBench` compresses and decompresses one 64 MB file of lineitem in memory, in one thread, with each Hadoop
-codec: snappy, lz4, zstd level 1 (Spark's default level, used for the shuffle), zstd level 3 (Hadoop's default
-level, used for the HDFS files) and gzip. No disk and no network, so the measured time is CPU time.
+`CodecBench <file> <codec>` compresses then decompresses one 64 MB file of lineitem in memory, in one thread, with
+one Hadoop codec (default settings, the same as for the HDFS files), and prints one CSV line. No disk and no
+network, so the measured time is CPU time.
 
-From the X13 (~2 min):
+On master, 5 runs per codec (~2 min):
 
 ```bash
-ssh -i ~/.ssh/usth_ed25519 ubuntu@10.42.1.10 'bash -lc "spark-submit --master local[1] --class CodecBench \
-  apps/compression-bench.jar hdfs:///bench/sf1/none/part-00000 10 2>/dev/null"' > results/codec_bench.csv
+cd ~/apps
+B="spark-submit --class CodecBench compression-bench.jar hdfs:///bench/sf1/none/part-00000"
+echo codec,input_bytes,compressed_bytes,compress_ms,decompress_ms > codec_bench.csv
+for i in 1 2 3 4 5; do $B snappy >> codec_bench.csv; done
+for i in 1 2 3 4 5; do $B lz4 >> codec_bench.csv; done
+for i in 1 2 3 4 5; do $B gzip >> codec_bench.csv; done
+for i in 1 2 3 4 5; do $B zstandard >> codec_bench.csv; done
 ```
+
+Then on the X13: `scp -i ~/.ssh/usth_ed25519 ubuntu@10.42.1.10:apps/codec_bench.csv results/`

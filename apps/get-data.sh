@@ -1,6 +1,6 @@
 #!/bin/bash
 # Generates the TPC-H lineitem table of one scale factor and stores it in HDFS as text,
-# one copy per codec: /bench/sf<SF>/{none,snappy,zstd}/part-*
+# one copy per codec: /bench/sf<SF>/{none,lz4,zstd}/part-*
 # Usage (on master): ~/apps/get-data.sh <scaleFactor>
 set -e
 
@@ -25,7 +25,7 @@ hdfs dfs -put -f "$LOCAL_DIR/lineitem.tbl" "$OUT/raw.tbl"
 rm -rf "$LOCAL_DIR"
 
 echo "== 3. One copy per codec (PrepareApp)"
-for CODEC in none snappy zstd; do
+for CODEC in none lz4 zstd; do
     hdfs dfs -rm -r -f "$OUT/$CODEC"
     spark-submit --class PrepareApp "$JAR" "$OUT/raw.tbl" "$OUT/$CODEC" $CODEC $FILES
 done

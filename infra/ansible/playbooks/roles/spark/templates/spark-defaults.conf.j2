@@ -7,9 +7,12 @@ spark.master                     spark://master:7077
 spark.executor.memory            {{ spark_worker_memory }}
 
 # No shuffle compression by default (Spark would use lz4), a run enables it with --conf:
-#   spark.shuffle.compress=true spark.shuffle.spill.compress=true spark.io.compression.codec=snappy|zstd
+#   spark.shuffle.compress=true spark.shuffle.spill.compress=true spark.io.compression.codec=lz4|zstd
 spark.shuffle.compress           false
 spark.shuffle.spill.compress     false
+
+# Kryo instead of Java serialization for the shuffled records: faster and more compact (Spark tuning guide).
+spark.serializer                 org.apache.spark.serializer.KryoSerializer
 
 # Event logs, read by the History Server
 spark.eventLog.enabled           true

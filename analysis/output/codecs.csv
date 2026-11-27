@@ -1,0 +1,5 @@
+codec,ratio_mean,ratio_std,compress_mb_s_mean,compress_mb_s_std,decompress_mb_s_mean,decompress_mb_s_std
+gzip,3.42,0.0,22.66,0.38,254.85,1.97
+lz4,1.97,0.0,319.78,16.99,1566.09,97.06
+snappy,2.05,0.0,303.05,13.69,601.85,22.74
+zstandard,3.24,0.0,118.4,3.32,509.69,30.93

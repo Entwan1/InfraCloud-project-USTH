@@ -13,7 +13,7 @@ import pandas as pd
 RESULTS = Path(__file__).resolve().parent.parent / "results"
 OUTPUT = Path(__file__).resolve().parent / "output"
 APPS = {"sort": "SortApp (I/O-bound)", "agg": "AggApp (balanced)", "hash": "HashApp (CPU-bound)"}
-CONFIGS = ["C0", "C1-snappy", "C2-snappy", "C3-snappy", "C1-zstd", "C2-zstd", "C3-zstd"]
+CONFIGS = ["C0", "C1-lz4", "C2-lz4", "C3-lz4", "C1-zstd", "C2-zstd", "C3-zstd"]
 WORKERS = ["worker1", "worker2", "worker3"]
 METRICS = ["time_s", "time_vs_c0_pct", "cpu_s", "cpu_pct", "disk_gb", "disk_mb_s", "net_gb", "net_mb_s",
            "shuffle_time_s", "dataset_gb"]
@@ -73,7 +73,7 @@ def save(fig, name):
 def plot_vs_size(summary, metric, ylabel, name):
     """Figures 1 to 4: one panel per (codec, app), one curve per configuration."""
     fig, axes = plt.subplots(2, 3, figsize=(15, 8))
-    for row, codec in enumerate(["snappy", "zstd"]):
+    for row, codec in enumerate(["lz4", "zstd"]):
         for col, app in enumerate(APPS):
             ax = axes[row, col]
             for config in ["C0", f"C1-{codec}", f"C2-{codec}", f"C3-{codec}"]:
@@ -89,8 +89,15 @@ def plot_vs_size(summary, metric, ylabel, name):
     save(fig, name)
 
 
-def plot_codecs(codecs, name):
-    """Figure 5: compression ratio and speed of each codec (micro-benchmark)."""
+def plot_codecs(name):
+    """Figure 5: compression ratio and speed of each codec (micro-benchmark), mean over the runs."""
+    bench = pd.read_csv(RESULTS / "codec_bench.csv")
+    bench["ratio"] = bench.input_bytes / bench.compressed_bytes
+    bench["compress_mb_s"] = bench.input_bytes / 1000 / bench.compress_ms        # bytes/ms / 1000 = MB/s
+    bench["decompress_mb_s"] = bench.input_bytes / 1000 / bench.decompress_ms
+    codecs = mean_std(bench, ["codec"], ["ratio", "compress_mb_s", "decompress_mb_s"])
+    codecs.round(2).to_csv(OUTPUT / "codecs.csv", index=False)
+
     fig, axes = plt.subplots(1, 3, figsize=(14, 4))
     titles = {"ratio": "Compression ratio (original / compressed)", "compress_mb_s": "Compression speed (MB/s)",
               "decompress_mb_s": "Decompression speed (MB/s)"}
@@ -98,7 +105,8 @@ def plot_codecs(codecs, name):
         bars = ax.bar(codecs.codec, codecs[f"{metric}_mean"], yerr=codecs[f"{metric}_std"], capsize=3)
         ax.bar_label(bars, fmt="%.1f")
         ax.set_title(title)
-    fig.suptitle("Codec micro-benchmark: 64 MB of lineitem, in memory, one thread")
+    fig.suptitle("Codec micro-benchmark: 64 MB of lineitem, in memory, one thread "
+                 "(error bars: standard deviation over the runs)")
     save(fig, name)
 
 
@@ -148,18 +156,11 @@ def main():
     summary = mean_std(load_runs(), ["app", "sf", "config"], METRICS)
     summary.round(3).to_csv(OUTPUT / "summary.csv", index=False)
 
-    bench = pd.read_csv(RESULTS / "codec_bench.csv")
-    bench["ratio"] = bench.input_bytes / bench.compressed_bytes
-    bench["compress_mb_s"] = bench.input_bytes / 1000 / bench.compress_ms        # bytes/ms / 1000 = MB/s
-    bench["decompress_mb_s"] = bench.input_bytes / 1000 / bench.decompress_ms
-    codecs = mean_std(bench, ["codec"], ["ratio", "compress_mb_s", "decompress_mb_s"])
-    codecs.round(2).to_csv(OUTPUT / "codecs.csv", index=False)
-
     plot_vs_size(summary, "time_s", "Execution time (s)", "fig1_time_vs_size.png")
     plot_vs_size(summary, "cpu_s", "CPU time of the Spark tasks (s)", "fig2_cpu_vs_size.png")
     plot_vs_size(summary, "disk_gb", "Disk read + write, 4 nodes (GB)", "fig3_disk_vs_size.png")
     plot_vs_size(summary, "net_gb", "Network traffic, 4 nodes (GB)", "fig4_network_vs_size.png")
-    plot_codecs(codecs, "fig5_codecs.png")
+    plot_codecs("fig5_codecs.png")
     plot_time_vs_config(summary, "fig6_time_vs_config.png")
     plot_time_vs_workload(summary, "fig7_time_vs_workload.png")
     plot_workloads(summary, "fig8_workloads.png")

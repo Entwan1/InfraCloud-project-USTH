@@ -2,7 +2,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
 import org.apache.hadoop.io.compress.CompressionCodec;
-import org.apache.hadoop.io.compress.SnappyCodec;
+import org.apache.hadoop.io.compress.Lz4Codec;
 import org.apache.hadoop.io.compress.ZStandardCodec;
 import org.apache.spark.SparkConf;
 import org.apache.spark.api.java.JavaPairRDD;
@@ -15,7 +15,7 @@ import scala.Tuple2;
  * then sums the first byte of the result per ship mode (7 modes).
  * Same structure as the WordCount of the labs, with a heavy computation instead of the "1".
  *
- * Usage: HashApp <inputDir> <outputDir> <none|snappy|zstd> <rounds>
+ * Usage: HashApp <inputDir> <outputDir> <none|lz4|zstd> <rounds>
  * The more rounds, the more CPU per line.
  */
 public class HashApp {
@@ -42,7 +42,7 @@ public class HashApp {
         if (codec.equals("none")) {
             sums.saveAsTextFile(outputDir);
         } else {
-            Class<? extends CompressionCodec> codecClass = codec.equals("zstd") ? ZStandardCodec.class : SnappyCodec.class;
+            Class<? extends CompressionCodec> codecClass = codec.equals("zstd") ? ZStandardCodec.class : Lz4Codec.class;
             sums.saveAsTextFile(outputDir, codecClass);
         }
 
