@@ -32,6 +32,8 @@ APPS = {"sort": ("SortApp", ""), "agg": ("AggApp", "10"), "hash": ("HashApp", "1
 CONFIGS = {"C0": ("none", "none"),
            "C1-lz4": ("lz4", "none"), "C2-lz4": ("none", "lz4"), "C3-lz4": ("lz4", "lz4"),
            "C1-zstd": ("zstd", "none"), "C2-zstd": ("none", "zstd"), "C3-zstd": ("zstd", "zstd")}
+# Spark codec used for the shuffle. zstd: Spark's codec without flush(), see apps/src/ZstdNoFlushCodec.java
+SHUFFLE_CODECS = {"lz4": "lz4", "zstd": "ZstdNoFlushCodec"}
 
 # On every node before a run: delete the sar files of the previous run (already copied), empty the page
 # cache (otherwise HDFS reads the data from RAM), then read the Java / Spark / Hadoop jars back into the
@@ -75,7 +77,7 @@ def run_one(app, sf, config, rep):
     confs = ""
     if shuffle != "none":      # shuffle compression is off in spark-defaults.conf
         confs = ("--conf spark.shuffle.compress=true --conf spark.shuffle.spill.compress=true "
-                 f"--conf spark.io.compression.codec={shuffle}")
+                 f"--conf spark.io.compression.codec={SHUFFLE_CODECS[shuffle]}")
 
     ssh(MASTER, "hdfs dfs -rm -r -f /out/result")       # saveAsTextFile fails if the directory exists
     on_all_nodes(f"{BEFORE_RUN}; sar-start {run_id}")

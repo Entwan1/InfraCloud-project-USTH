@@ -14,6 +14,7 @@ Data: the TPC-H `lineitem` table as text, one row per line, fields separated by 
 | `HashApp` | CPU-bound | 100 SHA-256 rounds on `l_comment`, sum per `l_shipmode` (7 keys) |
 | `PrepareApp` | | data preparation: rewrites the raw file into N files with a codec |
 | `CodecBench` | | codec micro-benchmark, see below |
+| `ZstdNoFlushCodec` | | Spark's zstd shuffle codec that ignores `flush()` (Kryo flushes every 4 KB, Spark's zstd stream then ends a block each time; its lz4 stream already ignores `flush()`) |
 
 Arguments: `SortApp <inputDir> <outputDir> <codec>`; `AggApp` and `HashApp` take the number of rounds as 4th
 argument (chosen at SF10 without compression to get the 3 profiles, see fig. 8 of the analysis). `<codec>`
